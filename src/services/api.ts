@@ -1,17 +1,15 @@
+// src/services/api.ts
 import axios from 'axios';
 
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL ||   'https://nodejsauthsystem-production.up.railway.app/api',
-    // 'http://localhost:5000/api',
-  
-  
- 
+  baseURL: import.meta.env.VITE_API_URL || 'https://nodejsauthsystem-production.up.railway.app/api',
+  withCredentials: true, // ← IMPORTANT: Send cookies with requests
   headers: {
     'Content-Type': 'application/json',
   },
 });
 
-// Request interceptor - Add token
+// Request interceptor - Add access token to requests
 api.interceptors.request.use(
   (config) => {
     const token = localStorage.getItem('accessToken');
@@ -23,27 +21,42 @@ api.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
-// Response interceptor - Handle token refresh
+// Response interceptor - Handle token refresh on 401
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
     const originalRequest = error.config;
 
+    // If 401 error and haven't retried yet
     if (error.response?.status === 401 && !originalRequest._retry) {
       originalRequest._retry = true;
 
       try {
         const refreshToken = localStorage.getItem('refreshToken');
+        
+        if (!refreshToken) {
+          throw new Error('No refresh token');
+        }
+
+        // Call refresh token endpoint
+        const baseURL = import.meta.env.VITE_API_URL || 'https://nodejsauthsystem-production.up.railway.app/api';
         const { data } = await axios.post(
-          `${import.meta.env.VITE_API_URL}/auth/refresh-token`,
-          { refreshToken }
+          `${baseURL}/auth/refresh-token`, // ← Fixed: Full URL with /auth/refresh-token
+          { refreshToken },
+          { withCredentials: true }
         );
 
-        localStorage.setItem('accessToken', data.accessToken);
-        originalRequest.headers.Authorization = `Bearer ${data.accessToken}`;
-
+        const newAccessToken = data.data.accessToken; // ← Fixed: data.data.accessToken
+        
+        // Save new access token
+        localStorage.setItem('accessToken', newAccessToken);
+        
+        // Retry original request with new token
+        originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
         return api(originalRequest);
+        
       } catch (refreshError) {
+        // Refresh failed - clear tokens and redirect to login
         localStorage.removeItem('accessToken');
         localStorage.removeItem('refreshToken');
         window.location.href = '/login';

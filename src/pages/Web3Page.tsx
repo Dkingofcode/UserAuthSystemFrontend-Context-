@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import useAuth from '../hooks/useAuth';
 // import { logoutUser } from '../features/auth/authThunks';
 // import { selectUser } from '../features/auth/authSlice';
- import ProtectedFeature from '../components/common/protectedFeature';
+ import ProtectedFeature from '../components/common/ProtectedFeature';
 
 const Web3Page = () => {
   //const dispatch = useAppDispatch();
